@@ -1674,16 +1674,18 @@ function createTableScene(host, { onStatus = () => {} } = {}) {
     gl.bindTexture(gl.TEXTURE_2D, pipeline.emptyTexture);
     uploadScene(pipeline.trace, width, height, 0, true, true);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    if (interactiveTarget) {
-      const { program, uniforms } = pipeline.edgeSmoothing;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.useProgram(program);
-      gl.bindTexture(gl.TEXTURE_2D, interactiveTarget.texture);
-      gl.uniform1i(uniforms.uImage, 0);
-      gl.uniform2f(uniforms.uTexel, 1 / width, 1 / height);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
+    if (interactiveTarget) showInteractiveTarget();
     status('interactive');
+  }
+
+  function showInteractiveTarget() {
+    const { program, uniforms } = pipeline.edgeSmoothing;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(program);
+    gl.bindTexture(gl.TEXTURE_2D, interactiveTarget.texture);
+    gl.uniform1i(uniforms.uImage, 0);
+    gl.uniform2f(uniforms.uTexel, 1 / canvas.width, 1 / canvas.height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   function allocateIfNeeded() {
@@ -1708,6 +1710,16 @@ function createTableScene(host, { onStatus = () => {} } = {}) {
     const { uniforms: u, program } = pipeline.display;
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.viewport(0,0,canvas.width,canvas.height);
+    // The preview and accumulated lighting use the same camera pose.
+    const transitioning = Boolean(interactiveTarget) && count < 12;
+    if (transitioning) {
+      const progress = (count - 4) / 8;
+      const weight = progress * progress * (3 - 2 * progress);
+      showInteractiveTarget();
+      gl.blendColor(0, 0, 0, weight);
+      gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+      gl.enable(gl.BLEND);
+    }
     gl.useProgram(program);
     gl.bindTexture(gl.TEXTURE_2D,targets[imageIndex].texture);
     gl.uniform1i(u.uImage,0);
@@ -1715,6 +1727,7 @@ function createTableScene(host, { onStatus = () => {} } = {}) {
     gl.uniform2f(u.uTexel,1 / targetWidth,1 / targetHeight);
     gl.uniform1f(u.uDenoise,Math.max(.28, 1 - count / 64));
     gl.drawArrays(gl.TRIANGLES,0,3);
+    if (transitioning) gl.disable(gl.BLEND);
   }
 
   function iterate(time) {
