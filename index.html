@@ -903,6 +903,7 @@ void main() {
 const edgeSmoothingSource = `#version 300 es
 precision highp float;
 uniform sampler2D uImage;
+uniform vec2 uDisplay;
 uniform vec2 uTexel;
 out vec4 result;
 
@@ -911,7 +912,7 @@ float intensity(vec3 color) {
 }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy * uTexel;
+  vec2 uv = gl_FragCoord.xy / uDisplay;
   vec3 color = texture(uImage, uv).rgb;
   vec4 corners = vec4(
     intensity(texture(uImage, uv + uTexel * vec2(-1., -1.)).rgb),
@@ -1183,18 +1184,35 @@ vec4 wooden(vec3 p, float footprint) {
   return vec4(albedo, roughness);
 }
 
-vec4 mappedOak(vec3 p, Hit hit, vec3 incoming, inout vec3 shadingNormal) {
+vec4 mappedOak(vec3 p, Hit hit, vec3 incoming, bool primary, inout vec3 shadingNormal) {
   // Fixed metre scale across sizes. The albedo maps cover the entire slab.
   vec3 n = hit.n;
   float footprint = hit.t * (2.0 * uFov / uResolution.y) / max(.12, abs(dot(n, incoming)));
   float endFace = smoothstep(.44, .88, abs(n.x));
-  float sideFace = smoothstep(.40, .88, abs(n.z));
-  vec2 surface = vec2(p.x, p.z - sign(n.z) * (p.y - uTop[0].y) * sideFace);
-  vec2 uv = surface / vec2(2.4, 1.08) + .5;
-  vec3 albedo = textureLod(uOakBase, uv, max(0.0, log2(footprint * 592.0))).rgb;
+  float side = sign(n.z) * smoothstep(.40, .88, abs(n.z));
+  vec2 surface = vec2(p.x, p.z - side * (p.y - uTop[0].y));
+  const vec2 slabSize = vec2(2.4, 1.08);
+  vec2 uv = surface / slabSize + .5;
+  vec3 dx, dy;
+  vec3 albedo;
+  if (primary) {
+    // Compute the two screen-space texture gradients on the hit plane.
+    // Adjacent fragments may hit different faces, so implicit derivatives are unsuitable here.
+    float spread = hit.t * dot(incoming, uLook) * (2.0 * uFov / uResolution.y);
+    float incidence = min(-.06, dot(n, incoming));
+    dx = spread * (uRight - incoming * (dot(n, uRight) / incidence));
+    dy = spread * (uUp - incoming * (dot(n, uUp) / incidence));
+    vec2 uvDx = vec2(dx.x, dx.z - side * dx.y) / slabSize;
+    vec2 uvDy = vec2(dy.x, dy.z - side * dy.y) / slabSize;
+    albedo = textureGrad(uOakBase, uv, uvDx, uvDy).rgb;
+  } else {
+    albedo = textureLod(uOakBase, uv, log2(max(1.0, footprint * 592.0))).rgb;
+  }
   if (endFace > 0.) {
-    vec2 endUV = vec2(p.z / 1.08, (p.y - uTop[0].y + uTop[0].w * .5) / .18) + .5;
-    vec3 endColor = textureLod(uOakEnd, endUV, max(0.0, log2(footprint * 2600.0))).rgb;
+    const vec2 endSize = vec2(1.08, .18);
+    vec2 endUV = vec2(p.z, p.y - uTop[0].y + uTop[0].w * .5) / endSize + .5;
+    vec3 endColor = primary ? textureGrad(uOakEnd, endUV, dx.zy / endSize, dy.zy / endSize).rgb
+      : textureLod(uOakEnd, endUV, log2(max(1.0, footprint * 2600.0))).rgb;
     albedo = mix(albedo, endColor, endFace);
   }
 
@@ -1392,7 +1410,7 @@ vec3 trace(vec3 origin, vec3 direction) {
     vec4 wood = vec4(0.0);
     if (hit.kind == 1) {
       if (uOakLook == 0) wood = wooden(p, uInteractive ? grainFootprint(hit, direction) : 0.);
-      else wood = mappedOak(p, hit, direction, normal);
+      else wood = mappedOak(p, hit, direction, bounce == 0, normal);
     }
     vec3 albedo = hit.kind == 1 ? wood.rgb : hit.kind == 2 ? uMetal : FLOOR_ALBEDO;
     float gloss = hit.kind == 1 ? .07 : hit.kind == 2 ? .18 : .024;
@@ -1501,7 +1519,7 @@ function loadOakImage(url) {
   return image.decode().then(() => image);
 }
 
-function uploadOakTexture(gl, image, format, wrap) {
+function uploadOakTexture(gl, image, format, wrap, anisotropy) {
   const texture = gl.createTexture();
   if (!texture) throw new Error('Unable to allocate an oak texture.');
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -1510,6 +1528,10 @@ function uploadOakTexture(gl, image, format, wrap) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+  if (anisotropy) {
+    const limit = gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+    gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, limit));
+  }
   gl.generateMipmap(gl.TEXTURE_2D);
   return texture;
 }
@@ -1577,7 +1599,7 @@ function setupRenderer(gl) {
   const display = compileProgram(gl, displaySource, ['uImage', 'uDisplay', 'uTexel', 'uDenoise']);
   let edgeSmoothing;
   try {
-    edgeSmoothing = compileProgram(gl, edgeSmoothingSource, ['uImage', 'uTexel']);
+    edgeSmoothing = compileProgram(gl, edgeSmoothingSource, ['uImage', 'uDisplay', 'uTexel']);
   } catch (error) {
     console.warn('OWN.Table edge smoothing:', error.message);
   }
@@ -1688,8 +1710,13 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
   let seed = 1;
   let targets = [];
   let interactiveTarget;
+  let previewWidth = 0;
+  let previewHeight = 0;
   let targetWidth = 0;
   let targetHeight = 0;
+  let usingFullResolution = false;
+  let preferReducedResolution = false;
+  let mobile = false;
   let renderReady = false;
   let statusKey = '';
   let controls = new Map();
@@ -1739,21 +1766,23 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     const rect = host.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return false;
     size = { width: rect.width, height: rect.height };
-    const mobile = size.width < 520 || matchMedia('(pointer:coarse)').matches;
+    mobile = size.width < 520 || matchMedia('(pointer:coarse)').matches;
     const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.15 : 1.5);
     const cap = mobile ? 470 : 910;
     const scale = Math.min(dpr, cap / Math.max(size.width,size.height));
     const w = Math.max(1, Math.round(size.width*scale));
     const h = Math.max(1, Math.round(size.height*scale));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    if (previewWidth !== w || previewHeight !== h) {
+      previewWidth = w;
+      previewHeight = h;
       const guideScale = Math.min(devicePixelRatio || 1,2);
       guides.width = Math.round(size.width * guideScale);
       guides.height = Math.round(size.height * guideScale);
       clearTargets();
       clearInteractiveTarget();
     }
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
     sampleLimit = mobile ? 24 : 40;
     return true;
   }
@@ -1816,30 +1845,49 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     gl.useProgram(program);
     gl.bindTexture(gl.TEXTURE_2D, interactiveTarget.texture);
     gl.uniform1i(uniforms.uImage, 0);
-    gl.uniform2f(uniforms.uTexel, 1 / canvas.width, 1 / canvas.height);
+    gl.uniform2f(uniforms.uDisplay, canvas.width, canvas.height);
+    gl.uniform2f(uniforms.uTexel, 1 / previewWidth, 1 / previewHeight);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   function allocateIfNeeded() {
     if (targets.length) return;
-    const lowPower = size.width < 520 || matchMedia('(pointer:coarse)').matches;
-    const pixelBudget = lowPower ? 170000 : 450000;
-    const scale = Math.min(1, Math.sqrt(pixelBudget / (canvas.width * canvas.height)));
-    targetWidth = Math.max(1, Math.round(canvas.width * scale));
-    targetHeight = Math.max(1, Math.round(canvas.height * scale));
-    try {
-      targets.push(createTarget(gl,targetWidth,targetHeight));
-      targets.push(createTarget(gl,targetWidth,targetHeight));
-    } catch (error) {
-      clearTargets();
-      pipeline.canAccumulate = false;
-      status('interactive');
-      console.warn('OWN.Table progressive rendering:', error.message);
+    const previewBudget = mobile ? 170000 : 450000;
+    const previewScale = Math.min(1, Math.sqrt(previewBudget / (previewWidth * previewHeight)));
+    const fullScale = Math.min(
+      devicePixelRatio || 1, 2,
+      Math.sqrt(1350000 / (size.width * size.height)),
+      2048 / Math.max(size.width, size.height),
+    );
+    const fullResolution = !mobile && !preferReducedResolution &&
+      size.width * size.height * fullScale * fullScale > previewWidth * previewHeight * previewScale * previewScale * 1.15;
+    for (const full of fullResolution ? [true, false] : [false]) {
+      usingFullResolution = full;
+      targetWidth = Math.max(1, Math.round(full ? size.width * fullScale : previewWidth * previewScale));
+      targetHeight = Math.max(1, Math.round(full ? size.height * fullScale : previewHeight * previewScale));
+      try {
+        targets.push(createTarget(gl,targetWidth,targetHeight));
+        targets.push(createTarget(gl,targetWidth,targetHeight));
+        return;
+      } catch (error) {
+        clearTargets();
+        if (full) {
+          preferReducedResolution = true;
+        } else {
+          pipeline.canAccumulate = false;
+          status('interactive');
+          console.warn('OWN.Table progressive rendering:', error.message);
+        }
+      }
     }
   }
 
   function showSample() {
     const { uniforms: u, program } = pipeline.display;
+    if (usingFullResolution) {
+      if (canvas.width !== targetWidth) canvas.width = targetWidth;
+      if (canvas.height !== targetHeight) canvas.height = targetHeight;
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.viewport(0,0,canvas.width,canvas.height);
     // The preview and accumulated lighting use the same camera pose.
@@ -1857,7 +1905,7 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     gl.uniform1i(u.uImage,0);
     gl.uniform2f(u.uDisplay,canvas.width,canvas.height);
     gl.uniform2f(u.uTexel,1 / targetWidth,1 / targetHeight);
-    gl.uniform1f(u.uDenoise,Math.max(.28, 1 - count / 64));
+    gl.uniform1f(u.uDenoise, Math.max(.16, 1.03 - count * .022));
     gl.drawArrays(gl.TRIANGLES,0,3);
     if (transitioning) gl.disable(gl.BLEND);
   }
@@ -1866,6 +1914,13 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     scheduled = 0;
     if (!renderReady || !quality || !visible || document.hidden || dirty || controls.size > 0) return;
     if (lastPaint && time - lastPaint > 115) slowFrames += 1;
+    // Keep the fast preview onscreen if the first high-resolution samples are too slow.
+    if (usingFullResolution && count < 5 && slowFrames >= 3) {
+      clearTargets();
+      preferReducedResolution = true;
+      count = 0;
+      slowFrames = 0;
+    }
     lastPaint = time;
     allocateIfNeeded();
     if (!pipeline.canAccumulate) return;
@@ -1928,6 +1983,7 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     }
     try {
       pipeline = setupRenderer(gl);
+      preferReducedResolution = false;
       renderReady = true;
       invalidate();
       void loadOakTextures(pipeline);
@@ -1945,11 +2001,12 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     try {
       const images = await Promise.all(oakMaps.map(loadOakImage));
       if (disposed || renderer !== pipeline || gl.isContextLost()) return;
+      const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
       for (const [index, image] of images.entries()) {
         const detailMap = index === 2;
         gl.activeTexture(gl.TEXTURE1 + index);
         textures.push(uploadOakTexture(gl, image, detailMap ? gl.RGBA8 : gl.SRGB8_ALPHA8,
-          detailMap ? gl.REPEAT : gl.CLAMP_TO_EDGE));
+          detailMap ? gl.REPEAT : gl.CLAMP_TO_EDGE, detailMap ? null : anisotropy));
       }
       renderer.oakTextures = textures;
       onOakStatus('ready');
