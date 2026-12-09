@@ -1327,14 +1327,14 @@ vec3 studioFloor(vec3 p, vec3 direction) {
 
 vec3 polishedSteel(vec3 point, vec3 normal, vec3 incoming) {
   vec3 reflected = reflect(incoming, normal);
-  float aboveFloor = smoothstep(-.85, .4, reflected.y);
-  float environment = mix(.42, .12, aboveFloor);
+  float aboveFloor = smoothstep(-.78, .32, reflected.y);
+  float environment = mix(.41, .09, aboveFloor);
 
   // Broad studio panels produce stable highlights as the viewer orbits the table.
-  float key = smoothstep(.46, 1.0, dot(reflected, normalize(vec3(-.62, .10, 1.0))));
-  float fill = smoothstep(.31, 1.0, dot(reflected, normalize(vec3(.48, .24, -.9))));
-  float rim = smoothstep(.55, 1.0, dot(reflected, normalize(vec3(.8, .6, .48))));
-  environment += .74 * key + .43 * fill + .27 * rim;
+  float key = smoothstep(.60, .985, dot(reflected, normalize(vec3(-.62, .10, 1.0))));
+  float fill = smoothstep(.44, .97, dot(reflected, normalize(vec3(.48, .24, -.9))));
+  float rim = smoothstep(.67, .995, dot(reflected, normalize(vec3(.8, .6, .48))));
+  environment += .98 * key + .54 * fill + .36 * rim;
 
   // Filter the underside over an area that grows with reflection distance.
   // This leaves broad shading from the tabletop without a mirror image of the base.
@@ -1342,8 +1342,8 @@ vec3 polishedSteel(vec3 point, vec3 normal, vec3 incoming) {
     float underside = uTop[0].y - uTop[0].w;
     float distance = max(0.0, underside - point.y) / reflected.y;
     vec2 onTop = point.xz + distance * reflected.xz;
-    float coverage = softboxCoverage(onTop, uTop[0].xz, .085 + distance * .27);
-    float weight = .38 * coverage * smoothstep(.035, .26, reflected.y);
+    float coverage = softboxCoverage(onTop, uTop[0].xz, .065 + distance * .21);
+    float weight = .45 * coverage * smoothstep(.035, .26, reflected.y);
     float woodLuminance = dot(uWoodLight, vec3(.2126, .7152, .0722));
     environment = mix(environment, .11 + .25 * woodLuminance, weight);
   }
