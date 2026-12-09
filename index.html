@@ -238,17 +238,12 @@ html { scroll-behavior: smooth }
 .scene[data-phase="interactive"] .scene-poster,
 .scene[data-phase="refining"] .scene-poster,
 .scene[data-phase="ready"] .scene-poster { display: none }
-.scene-heading, .scene-footer { position: absolute; z-index: 2; right: 17px; display: flex; align-items: center; pointer-events: none }
-.scene-heading { top: 17px }
-.scene-footer { bottom: 17px }
-.scene-heading button, .scene-footer button { pointer-events: auto }
-.mode-button, .scene .icon-button, .scene-loading, .scene-dimensions {
+.scene-footer { position: absolute; z-index: 2; right: 17px; bottom: 17px; pointer-events: none }
+.scene-footer button { pointer-events: auto }
+.scene .icon-button, .scene-loading, .scene-dimensions {
   background: rgba(255, 255, 255, .89);
   backdrop-filter: blur(12px);
 }
-.mode-button { min-height: 34px; padding: 6px 11px; font-size: 11px }
-.mode-button[aria-pressed="true"]::before { display: inline-block; width: 7px; height: 7px; border-radius: 9px; background: #826032; content: "" }
-.mode-button[aria-pressed="false"]::before { display: inline-block; width: 7px; height: 7px; border: 1px solid #827769; border-radius: 9px; content: "" }
 .scene-actions { display: flex; gap: 6px }
 .scene .icon-button { width: 39px; height: 39px; min-height: 39px; border-color: #ffffff80 }
 .scene .icon-button[aria-pressed="true"] { border-color: var(--text) }
@@ -278,15 +273,7 @@ html { scroll-behavior: smooth }
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.media-caption { display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 10px 2px 0; color: var(--muted); font-size: 11px }
-.oak-preview { margin: 12px 0 0; padding: 0; border: 0; min-width: 0 }
-.oak-preview legend { padding: 0; color: var(--muted); font-size: 11px; margin-bottom: 6px }
-.oak-preview-options { display: flex; gap: 4px; flex-wrap: wrap }
-.oak-preview-options .button { min-height: 34px; padding: 5px 10px; font-size: 11px; white-space: nowrap }
-.oak-preview-options .button[aria-pressed="true"] { background: var(--primary); border-color: transparent }
-.oak-preview-status { display: block; margin-top: 6px; font-size: 11px; color: var(--muted) }
-.oak-preview-status:empty { display: none }
-.render-state { text-align: right }
+.media-caption { padding: 10px 2px 0; color: var(--muted); font-size: 11px }
 
 .product-config { min-width: 0; grid-area: config }
 .buyer-config { display: grid; gap: 10px }
@@ -503,9 +490,7 @@ html { scroll-behavior: smooth }
   .product-heading p { margin-top: 7px }
   .product-media { position: static; margin-bottom: 20px }
   .scene { height: clamp(331px, 76vw, 520px) }
-  .scene-heading, .scene-footer { right: 10px }
-  .scene-heading { top: 10px }
-  .scene-footer { bottom: 10px }
+  .scene-footer { right: 10px; bottom: 10px }
   .scene-dimensions { bottom: 54px; left: 10px }
   .scene .icon-button { width: 35px; height: 35px; min-height: 35px }
   .media-caption { font-size: 10px }
@@ -574,9 +559,6 @@ html { scroll-behavior: smooth }
           <div id="scene-host" class="scene-host" aria-label="Interactive 3D view of the Nord dining table"></div>
           <div class="scene-poster" id="scene-poster" aria-hidden="true"></div>
 
-          <div class="scene-heading">
-            <button class="button mode-button" id="quality" type="button" aria-pressed="true" title="Toggle ray-traced rendering">Ray tracing</button>
-          </div>
           <div class="scene-loading" id="scene-loading" role="status">Loading the 3D scene…</div>
           <div class="scene-dimensions" id="scene-dimensions" hidden></div>
           <div class="scene-footer">
@@ -590,27 +572,7 @@ html { scroll-behavior: smooth }
             </div>
           </div>
         </div>
-        <div class="media-caption">
-          <span id="media-configuration"></span>
-          <span class="render-state" id="render-state" role="status"></span>
-        </div>
-        <fieldset class="oak-preview" id="oak-preview">
-          <legend>Oak finish preview</legend>
-          <div class="oak-preview-options">
-            <button class="button" type="button" data-oak-look="0" aria-pressed="false" disabled>Original</button>
-            <button class="button" type="button" data-oak-look="1" aria-pressed="true" disabled>Matte oil</button>
-            <button class="button" type="button" data-oak-look="2" aria-pressed="false" disabled>Satin lacquer</button>
-          </div>
-          <span class="oak-preview-status" id="oak-preview-status" role="status">Loading finish preview…</span>
-          <fieldset class="oak-preview" id="oak-detail">
-            <legend>Surface detail</legend>
-            <div class="oak-preview-options">
-              <button class="button" type="button" data-oak-detail="0" aria-pressed="false" disabled>Base color</button>
-              <button class="button" type="button" data-oak-detail="1" aria-pressed="false" disabled>+ Roughness</button>
-              <button class="button" type="button" data-oak-detail="2" aria-pressed="true" disabled>+ Normal map</button>
-            </div>
-          </fieldset>
-        </fieldset>
+        <p class="media-caption" id="media-configuration"></p>
       </div>
 
       <div class="product-config">
@@ -708,7 +670,7 @@ const metered = (millimeters, fallback) => {
 const MAX_CORNER_RADIUS = 80;
 const TABLE_DEFAULTS = {
   length: 1600, width: 800, height: 750, material: 'oak', thickness: 25,
-  edge: 'straight', radius: 20, bevel: false, leg: 'cross', legColor: 'black',
+  edge: 'round', radius: 40, bevel: false, leg: 'cross', legColor: 'black',
 };
 
 function buildTableParts(configuration) {
@@ -965,14 +927,15 @@ uniform vec3 uMetal;
 uniform float uWoodPattern;
 uniform vec3 uWoodFinish;
 uniform sampler2D uHistory;
-uniform int uOakLook;
-uniform int uOakDetail;
+uniform bool uOak;
+uniform bool uOakMapsReady;
 uniform sampler2D uOakBase;
 uniform sampler2D uOakEnd;
 uniform sampler2D uOakSurface;
 
 const float PI = 3.14159265;
 const float FAR = 120.0;
+const float OAK_LACQUER_ROUGHNESS = .29;
 const vec3 KEY = vec3(3.2, 3.35, 2.5);
 const vec3 FILL = vec3(-2.4, 3.35, 1.05);
 const vec2 KEY_SIZE = vec2(3.4, 3.4);
@@ -1216,19 +1179,16 @@ vec4 mappedOak(vec3 p, Hit hit, vec3 incoming, bool primary, inout vec3 shadingN
     albedo = mix(albedo, endColor, endFace);
   }
 
-  float satin = float(uOakLook == 2);
-  float coatRoughness = mix(.59, .29, satin);
-  if (uOakDetail > 0 && endFace < .96) {
+  float coatRoughness = OAK_LACQUER_ROUGHNESS;
+  if (endFace < .96) {
     // RG is the signed normal slope, B is independent roughness variation.
     vec3 detail = textureLod(uOakSurface, surface / vec2(.24, .12), max(0.0, log2(footprint * 2133.0))).rgb;
-    coatRoughness += (detail.b - .5) * mix(.24, .15, satin) * (1.0 - endFace);
-    if (uOakDetail > 1) {
-      vec3 tangent = normalize(vec3(1, 0, 0) - n * n.x);
-      vec3 across = cross(tangent, n);
-      float fade = 1.0 - smoothstep(.0015, .009, footprint);
-      vec2 slope = (detail.rg * 2.0 - 1.0) * fade * (1.0 - endFace);
-      shadingNormal = normalize(n + tangent * slope.x - across * slope.y);
-    }
+    coatRoughness += (detail.b - .5) * .15 * (1.0 - endFace);
+    vec3 tangent = normalize(vec3(1, 0, 0) - n * n.x);
+    vec3 across = cross(tangent, n);
+    float fade = 1.0 - smoothstep(.0015, .009, footprint);
+    vec2 slope = (detail.rg * 2.0 - 1.0) * fade * (1.0 - endFace);
+    shadingNormal = normalize(n + tangent * slope.x - across * slope.y);
   }
   return vec4(albedo, coatRoughness);
 }
@@ -1409,24 +1369,28 @@ vec3 trace(vec3 origin, vec3 direction) {
     vec3 normal = hit.n;
     vec4 wood = vec4(0.0);
     if (hit.kind == 1) {
-      if (uOakLook == 0) wood = wooden(p, uInteractive ? grainFootprint(hit, direction) : 0.);
-      else wood = mappedOak(p, hit, direction, bounce == 0, normal);
+      if (uOak && uOakMapsReady) {
+        wood = mappedOak(p, hit, direction, bounce == 0, normal);
+      } else {
+        wood = wooden(p, uInteractive ? grainFootprint(hit, direction) : 0.);
+        if (uOak) wood.w = OAK_LACQUER_ROUGHNESS;
+      }
     }
     vec3 albedo = hit.kind == 1 ? wood.rgb : hit.kind == 2 ? uMetal : FLOOR_ALBEDO;
     float gloss = hit.kind == 1 ? .07 : hit.kind == 2 ? .18 : .024;
     float roughness = hit.kind == 1 ? .49 : hit.kind == 2 ? .39 : .9;
-    if (hit.kind == 1 && uOakLook != 0) roughness += (wood.w - (uOakLook == 1 ? .59 : .29)) * .65;
+    if (hit.kind == 1 && uOak) roughness += (wood.w - OAK_LACQUER_ROUGHNESS) * .65;
     vec3 coat = vec3(0.0);
     if (hit.kind == 1 && bounce == 0 && hit.n.y > 0.0) {
       float iorRatio = (uWoodFinish.y - 1.0) / (uWoodFinish.y + 1.0);
       float reflectance = iorRatio * iorRatio;
-      float finishWeight = uOakLook == 0 ? uWoodFinish.z : (uOakLook == 1 ? .38 : .86);
+      float finishWeight = uOak ? .86 : uWoodFinish.z;
       float coatWeight = finishWeight * smoothstep(.05, .65, hit.n.y);
-      vec3 coatNormal = uOakLook == 0 ? normal : normalize(mix(hit.n, normal, uOakLook == 1 ? .85 : .35));
+      vec3 coatNormal = uOak ? normalize(mix(hit.n, normal, .35)) : normal;
       albedo *= 1.0 - coatWeight * schlick(reflectance, dot(coatNormal, -direction));
-      coat = coatWeight * (uOakLook == 0
-        ? coatReflection(p, coatNormal, -direction, wood.w, reflectance)
-        : oakCoatReflection(p, coatNormal, -direction, wood.w, reflectance));
+      coat = coatWeight * (uOak
+        ? oakCoatReflection(p, coatNormal, -direction, wood.w, reflectance)
+        : coatReflection(p, coatNormal, -direction, wood.w, reflectance));
     }
     float skylightBlock = hit.kind == 2 && bounce == 0
       ? projectedTabletopOcclusion(p, p + vec3(0.0, 2.0, 0.0), vec2(7.2))
@@ -1594,7 +1558,7 @@ function setupRenderer(gl) {
   const trace = compileProgram(gl, traceSource, [
     'uResolution', 'uEye', 'uLook', 'uRight', 'uUp', 'uFov', 'uTop[0]', 'uA[0]', 'uB[0]', 'uPartCount',
     'uSeed', 'uSample', 'uInteractive', 'uTone', 'uWoodLight', 'uWoodDark', 'uMetal', 'uWoodPattern', 'uWoodFinish', 'uHistory',
-    'uOakLook', 'uOakDetail', 'uOakBase', 'uOakEnd', 'uOakSurface',
+    'uOak', 'uOakMapsReady', 'uOakBase', 'uOakEnd', 'uOakSurface',
   ]);
   const display = compileProgram(gl, displaySource, ['uImage', 'uDisplay', 'uTexel', 'uDenoise']);
   let edgeSmoothing;
@@ -1693,13 +1657,10 @@ function drawDimensions(canvas, camera, configuration) {
   }
 }
 
-function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } = {}) {
+function createTableScene(host, { onStatus = () => {} } = {}) {
   let configuration = TABLE_DEFAULTS;
   let geometry = buildTableParts(TABLE_DEFAULTS);
   let view = { ...orientation };
-  let quality = true;
-  let oakLook = 0;
-  let oakDetail = 2;
   let dimensions = false;
   let visible = true;
   let disposed = false;
@@ -1718,7 +1679,6 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
   let preferReducedResolution = false;
   let mobile = false;
   let renderReady = false;
-  let statusKey = '';
   let controls = new Map();
   let pipeline;
   let size = { width: 1, height: 1 };
@@ -1743,13 +1703,10 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
   const bind = (element, event, callback, options = {}) => element.addEventListener(event, callback, { ...options, signal: listeners.signal });
 
   function status(phase, samples) {
-    const canTrace = pipeline?.canAccumulate ?? false;
-    const key = `${phase}:${samples ?? ''}:${canTrace}`;
-    if (statusKey === key) return;
-    statusKey = key;
-    canvas.dataset.renderPhase = phase;
     canvas.dataset.samples = String(samples ?? 0);
-    onStatus({ phase, samples, canTrace });
+    if (canvas.dataset.renderPhase === phase) return;
+    canvas.dataset.renderPhase = phase;
+    onStatus(phase);
   }
 
   function clearTargets() {
@@ -1811,8 +1768,8 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     gl.uniform1f(u.uWoodPattern,pattern);
     gl.uniform3f(u.uWoodFinish,roughness,ior,coat);
     gl.uniform1i(u.uHistory,0);
-    gl.uniform1i(u.uOakLook, configuration.material === 'oak' && pipeline.oakTextures ? oakLook : 0);
-    gl.uniform1i(u.uOakDetail, oakDetail);
+    gl.uniform1i(u.uOak, configuration.material === 'oak');
+    gl.uniform1i(u.uOakMapsReady, Boolean(pipeline.oakTextures));
     gl.uniform1i(u.uOakBase, 1);
     gl.uniform1i(u.uOakEnd, 2);
     gl.uniform1i(u.uOakSurface, 3);
@@ -1912,7 +1869,7 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
 
   function iterate(time) {
     scheduled = 0;
-    if (!renderReady || !quality || !visible || document.hidden || dirty || controls.size > 0) return;
+    if (!renderReady || !visible || document.hidden || dirty || controls.size > 0) return;
     if (lastPaint && time - lastPaint > 115) slowFrames += 1;
     // Keep the fast preview onscreen if the first high-resolution samples are too slow.
     if (usingFullResolution && count < 5 && slowFrames >= 3) {
@@ -1941,7 +1898,7 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
   }
 
   function startRefinement() {
-    if (scheduled || !pipeline.canAccumulate || !quality || !visible || document.hidden || dirty || controls.size > 0) return;
+    if (scheduled || !pipeline.canAccumulate || !visible || document.hidden || dirty || controls.size > 0) return;
     if (count >= sampleLimit || (slowFrames >= 4 && count >= 16)) return;
     lastPaint = 0;
     scheduled = requestAnimationFrame(iterate);
@@ -1978,7 +1935,6 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     if (disposed) return;
     if (!gl) {
       status('unavailable');
-      onOakStatus('unavailable');
       return;
     }
     try {
@@ -1990,13 +1946,11 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     } catch (error) {
       renderReady = false;
       status('unavailable');
-      onOakStatus('unavailable');
       console.warn('OWN.Table WebGL2 renderer:', error.message);
     }
   }
 
   async function loadOakTextures(renderer) {
-    onOakStatus('loading');
     const textures = [];
     try {
       const images = await Promise.all(oakMaps.map(loadOakImage));
@@ -2009,13 +1963,11 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
           detailMap ? gl.REPEAT : gl.CLAMP_TO_EDGE, detailMap ? null : anisotropy));
       }
       renderer.oakTextures = textures;
-      onOakStatus('ready');
-      if (configuration.material === 'oak' && oakLook) invalidate();
+      if (configuration.material === 'oak') invalidate();
     } catch (error) {
       if (disposed || renderer !== pipeline || gl.isContextLost()) return;
       for (const texture of textures) gl.deleteTexture(texture);
       bindOakFallback(gl, renderer.emptyTexture);
-      onOakStatus('unavailable');
       console.warn('OWN.Table oak maps:', error.message);
     } finally {
       if (!disposed && renderer === pipeline && !gl.isContextLost()) gl.activeTexture(gl.TEXTURE0);
@@ -2024,12 +1976,6 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
 
   const resetCamera = () => { view = { ...orientation }; invalidate(); };
   const update = (next) => { configuration = { ...TABLE_DEFAULTS, ...next }; geometry = buildTableParts(configuration); invalidate(); };
-  const setQuality = (enabled) => {
-    const next = Boolean(enabled);
-    if (next === quality) return;
-    quality = next;
-    invalidate();
-  };
   const setDimensions = (enabled) => {
     dimensions = Boolean(enabled);
     guides.style.display = dimensions ? 'block' : 'none';
@@ -2107,7 +2053,6 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
     cancelAnimationFrame(scheduled);
     scheduled = 0;
     status('unavailable');
-    onOakStatus('unavailable');
   });
   bind(canvas,'webglcontextrestored',initialize);
 
@@ -2127,17 +2072,7 @@ function createTableScene(host, { onStatus = () => {}, onOakStatus = () => {} } 
   window.setTimeout(initialize,0);
 
   return {
-    update, resetCamera, setQuality, setDimensions, resize: invalidate,
-    setOakLook(next) {
-      if (next === oakLook) return;
-      oakLook = next;
-      if (pipeline?.oakTextures && configuration.material === 'oak') invalidate();
-    },
-    setOakDetail(next) {
-      if (next === oakDetail) return;
-      oakDetail = next;
-      if (pipeline?.oakTextures && oakLook && configuration.material === 'oak') invalidate();
-    },
+    update, resetCamera, setDimensions, resize: invalidate,
     dispose() {
       disposed = true;
       renderReady = false;
@@ -2213,27 +2148,19 @@ const defaults = TABLE_DEFAULTS;
 const configKeys = Object.keys(defaults);
 const form = $('#configuration-form');
 const sceneElement = $('#scene');
-const qualityButton = $('#quality');
-const oakPreview = $('#oak-preview');
-const oakLookButtons = all('[data-oak-look]', oakPreview);
-const oakDetailGroup = $('#oak-detail');
-const oakDetailButtons = all('[data-oak-detail]', oakDetailGroup);
 const dimensionsButton = $('#dimensions');
 const resetViewButton = $('#reset-view');
 const quantityInput = $('#quantity');
 const cartDialog = $('#cart-dialog');
 const checkoutNotice = 'Demo checkout complete. This preview did not submit an order or take payment.';
 const cartStorageKey = 'own-table-demo-cart-v1';
+const oakFinish = 'Satin lacquer';
 
 let configuration = readConfiguration();
 let quantity = 1;
 let cart = readCart();
 let scene;
-let quality = true;
-let oakLook = 1;
-let oakDetail = 2;
 let dimensionsShown = false;
-let lastStatus = '';
 let liveScene = false;
 
 function optionFor(key, id) {
@@ -2260,13 +2187,19 @@ function sanitizeConfiguration(raw) {
 
 function readConfiguration() {
   const query = new URL(location.href).searchParams;
-  return sanitizeConfiguration(Object.fromEntries(configKeys.map(key => [key, query.get(key)])));
+  const values = Object.fromEntries(configKeys.map(key => [key, query.get(key)]));
+  // Previously shared links omitted corner settings when they matched the old defaults.
+  if (configKeys.some(key => query.has(key))) {
+    values.edge ??= 'straight';
+    values.radius ??= 20;
+  }
+  return sanitizeConfiguration(values);
 }
 
 function configurationURL() {
   const url = new URL(location.href);
   for (const key of configKeys) {
-    if (configuration[key] === defaults[key]) url.searchParams.delete(key);
+    if (configuration[key] === defaults[key] && key !== 'edge' && key !== 'radius') url.searchParams.delete(key);
     else url.searchParams.set(key, configuration[key] === true ? '1' : String(configuration[key]));
   }
   return url;
@@ -2347,7 +2280,9 @@ function sizeLabel(value) {
 }
 
 function finishLabel(value) {
-  return optionFor('material', value.material).label + ' · ' + optionFor('legColor', value.legColor).label;
+  const material = optionFor('material', value.material).label;
+  const base = optionFor('legColor', value.legColor).label;
+  return value.material === 'oak' ? [material, oakFinish, base].join(' · ') : material + ' · ' + base;
 }
 
 function pricing(value) {
@@ -2383,6 +2318,7 @@ function syncSpecifications() {
   const entries = [
     ['Overall dimensions', sizeLabel(configuration)],
     ['Tabletop material', optionFor('material', configuration.material).label],
+    ...(configuration.material === 'oak' ? [['Tabletop finish', oakFinish]] : []),
     ['Tabletop thickness', optionFor('thickness', configuration.thickness).label],
     ['Corners', configuration.edge === 'round' ? 'Rounded · R' + configuration.radius + ' mm' : 'Square'],
     ['Underside', configuration.bevel ? 'Beveled' : 'Straight'],
@@ -2414,12 +2350,11 @@ function syncConfiguration(preserveKey) {
   $('[data-summary="size"]').textContent = sizeLabel(configuration);
   $('[data-summary="top"]').textContent = [
     optionFor('material', configuration.material).label, configuration.thickness + ' mm',
-    configuration.edge === 'round' ? 'Rounded corners' : 'Square corners',
+    configuration.edge === 'round' ? 'Rounded R' + configuration.radius + ' mm' : 'Square corners',
   ].join(' · ');
   $('[data-summary="base"]').textContent = optionFor('leg', configuration.leg).label + ' · ' + optionFor('legColor', configuration.legColor).label;
   $('#size-summary').textContent = sizeLabel(configuration);
   $('#media-configuration').textContent = finishLabel(configuration);
-  oakPreview.hidden = configuration.material !== 'oak';
   $('#scene-dimensions').textContent = sizeLabel(configuration);
   syncSpecifications();
   syncPrice();
@@ -2522,52 +2457,26 @@ function syncDimensionsDisplay() {
   if (drawnInScene) scene.setDimensions(dimensionsShown);
 }
 
-function sceneStatus({ phase, canTrace, display }) {
-  const status = [phase, canTrace, display].join(':');
-  if (status === lastStatus) return;
-  lastStatus = status;
-  liveScene = phase === 'interactive' || phase === 'refining' || phase === 'ready' || display === 'raster';
-  const traceAvailable = liveScene && canTrace !== false && phase !== 'unavailable';
-  sceneElement.dataset.phase = display === 'raster' && phase === 'unavailable' ? 'interactive' : phase;
+function sceneStatus(phase) {
+  liveScene = phase === 'interactive' || phase === 'refining' || phase === 'ready';
+  sceneElement.dataset.phase = phase;
   const loading = $('#scene-loading');
   loading.hidden = liveScene;
   loading.textContent = phase === 'unavailable' ? 'Live 3D is unavailable on this device.' : 'Loading the 3D scene…';
-  qualityButton.disabled = !traceAvailable;
-  qualityButton.title = traceAvailable ? 'Toggle ray-traced rendering' : 'Ray tracing is unavailable on this device';
-  qualityButton.setAttribute('aria-pressed', String(traceAvailable && quality));
   resetViewButton.disabled = !liveScene;
   syncDimensionsDisplay();
-  const descriptions = {
-    interactive: traceAvailable && quality ? 'Interactive preview' : 'Real-time 3D',
-    refining: 'Refining ray-traced lighting…',
-    ready: quality ? 'Ray-traced lighting' : 'Real-time 3D',
-    unavailable: display === 'raster' ? 'Real-time 3D' : 'Static preview',
-  };
-  $('#render-state').textContent = descriptions[phase] ?? '';
 }
 
 async function initScene() {
-  sceneStatus({ phase: 'loading' });
+  sceneStatus('loading');
   try {
-    scene = await createTableScene($('#scene-host'), { onStatus: sceneStatus, onOakStatus });
+    scene = createTableScene($('#scene-host'), { onStatus: sceneStatus });
     scene.update({ ...configuration });
-    scene.setQuality(quality);
-    scene.setOakLook(oakLook);
-    scene.setOakDetail(oakDetail);
     syncDimensionsDisplay();
   } catch (error) {
     console.warn('Unable to start the table viewer', error);
-    sceneStatus({ phase: 'unavailable' });
-    onOakStatus('unavailable');
+    sceneStatus('unavailable');
   }
-}
-
-function onOakStatus(status) {
-  for (const button of [...oakLookButtons, ...oakDetailButtons]) button.disabled = status !== 'ready';
-  $('#oak-preview-status').textContent = {
-    loading: 'Loading finish preview…',
-    unavailable: 'Finish preview is unavailable.',
-  }[status] ?? '';
 }
 
 document.addEventListener('pointerdown', () => {
@@ -2702,28 +2611,6 @@ $('#copy-link').addEventListener('click', async () => {
   }
 });
 
-qualityButton.addEventListener('click', () => {
-  if (!scene) return;
-  quality = !quality;
-  qualityButton.setAttribute('aria-pressed', String(quality));
-  lastStatus = '';
-  scene.setQuality(quality);
-});
-oakPreview.addEventListener('click', event => {
-  const button = event.target.closest('[data-oak-look]');
-  if (!button || button.disabled) return;
-  oakLook = Number(button.dataset.oakLook);
-  for (const choice of oakLookButtons) choice.setAttribute('aria-pressed', String(choice === button));
-  oakDetailGroup.hidden = oakLook === 0;
-  scene?.setOakLook(oakLook);
-});
-oakDetailGroup.addEventListener('click', event => {
-  const button = event.target.closest('[data-oak-detail]');
-  if (!button || button.disabled) return;
-  oakDetail = Number(button.dataset.oakDetail);
-  for (const choice of oakDetailButtons) choice.setAttribute('aria-pressed', String(choice === button));
-  scene?.setOakDetail(oakDetail);
-});
 resetViewButton.addEventListener('click', () => scene?.resetCamera());
 dimensionsButton.addEventListener('click', () => {
   dimensionsShown = !dimensionsShown;
