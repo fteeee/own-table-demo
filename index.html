@@ -143,7 +143,7 @@ img { display: block }
 :focus { outline: none }
 :focus-visible { outline: var(--focus-ring); outline-offset: 3px }
 html { scroll-behavior: smooth }
-#configure, #specifications { scroll-margin-top: 22px }
+#configure { scroll-margin-top: 22px }
 
 .skip-link {
   position: fixed;
@@ -433,20 +433,6 @@ html { scroll-behavior: smooth }
 .add-button img { width: 19px; height: 19px }
 .purchase-actions .add-button { flex: 0 0 auto }
 
-.specifications {
-  display: grid;
-  grid-template-columns: minmax(220px, .82fr) minmax(0, 1fr);
-  gap: clamp(24px, 6vw, 104px);
-  margin-top: 53px;
-  padding: 38px 0 0;
-  border-top: 1px solid var(--outline);
-}
-.specifications h2 { font-size: clamp(25px, 3.2vw, 38px); font-weight: 610; letter-spacing: -.055em; line-height: 1.15 }
-.specifications p { margin-top: 9px; color: var(--muted) }
-.specifications dl { display: grid; grid-template-columns: 1fr 1fr; min-width: 0 }
-.specifications dl div { min-width: 0; padding: 10px 12px 11px 0; border-bottom: 1px solid var(--outline) }
-.specifications dt { color: var(--muted); font-size: 11px }
-.specifications dd { margin-top: 3px; overflow-wrap: anywhere; font-size: 13px; font-weight: 550 }
 .site-footer { display: flex; justify-content: space-between; gap: 12px; padding: 19px var(--gutter); border-top: 1px solid var(--outline); color: var(--muted); font-size: 12px }
 .site-footer span:first-child { color: var(--text); font-weight: 700 }
 
@@ -502,7 +488,6 @@ html { scroll-behavior: smooth }
   .media-caption { font-size: 10px }
   .purchase-panel { padding: 13px }
   .purchase-actions { flex-grow: 0 }
-  .specifications { grid-template-columns: 1fr; gap: 16px; margin-top: 32px; padding-top: 25px }
 }
 @media (max-width: 370px) {
   .demo-label { display: none }
@@ -535,7 +520,6 @@ html { scroll-behavior: smooth }
       <a class="wordmark" href="#configure" aria-label="OWN.Table demo home">OWN<span>.</span>Table</a>
       <nav class="site-nav" aria-label="Storefront">
         <a href="#configure" aria-current="page">Configurator</a>
-        <a href="#specifications">Specifications</a>
       </nav>
       <div class="header-actions">
         <span class="demo-label">Shopify demo</span>
@@ -614,13 +598,6 @@ html { scroll-behavior: smooth }
       </div>
     </section>
 
-    <section class="specifications" id="specifications" aria-labelledby="specifications-title">
-      <div>
-        <h2 id="specifications-title">Your specifications</h2>
-        <p>Measurements and finishes update as you configure the table.</p>
-      </div>
-      <dl id="specification-list"></dl>
-    </section>
   </main>
 
   <footer class="site-footer"><span>OWN.Table</span><span>Demo storefront for Shopify</span></footer>
@@ -2336,19 +2313,6 @@ function syncDimension(key, preserveEditor = false) {
   $('[data-step="1"]', field).disabled = value >= max;
 }
 
-function syncSpecifications() {
-  const entries = [
-    ['Overall dimensions', sizeLabel(configuration)],
-    ['Tabletop material', optionFor('material', configuration.material).label],
-    ['Tabletop finish', tabletopFinish],
-    ['Tabletop thickness', optionFor('thickness', configuration.thickness).label],
-    ['Corners', configuration.edge === 'round' ? 'Rounded · R' + configuration.radius + ' mm' : 'Square'],
-    ['Underside', configuration.bevel ? 'Beveled' : 'Straight'],
-    ['Base and finish', optionFor('leg', configuration.leg).label + ' · ' + optionFor('legColor', configuration.legColor).label],
-  ];
-  $('#specification-list').innerHTML = entries.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + value + '</dd></div>').join('');
-}
-
 function syncPrice() {
   const { unit } = pricing(configuration);
   $('#total-price').value = money.format(unit * quantity);
@@ -2378,7 +2342,6 @@ function syncConfiguration(preserveKey) {
   $('#size-summary').textContent = sizeLabel(configuration);
   $('#media-configuration').textContent = finishLabel(configuration);
   $('#scene-dimensions').textContent = sizeLabel(configuration);
-  syncSpecifications();
   syncPrice();
   if (scene) scene.update({ ...configuration });
 }
