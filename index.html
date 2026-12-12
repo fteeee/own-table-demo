@@ -1449,7 +1449,8 @@ const WOOD = {
 const METAL = { black: '#292a2c', cream: '#e5ded1', bronze: '#80604b', steel: '#c3c3c3' };
 
 const radians = Math.PI / 180;
-const fov = Math.tan(28 * radians / 2);
+const verticalFovDegrees = 18;
+const fov = Math.tan(verticalFovDegrees * radians / 2);
 const orientation = { azimuth: .47, elevation: .35, zoom: 1 };
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const dot = (a,b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
